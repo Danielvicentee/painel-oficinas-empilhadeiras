@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Painel Oficinas Empilhadeiras",
+  "schemaVersion": 1,
+  "description": "Dashboard de indicadores das oficinas de empilhadeiras: 5 KPIs mandatórios com semáforo (produtividade, disponibilidade D+1, NPS, retrabalho, acidentes), KPIs secundários e drill-downs. Protótipo com dados mockados — preparado para receber dados de Tractian, CAT, BI, NPS e Jotforms.",
+  "mcpTools": [],
+  "mcpServerNames": []
+}
+</script>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Indicadores — Oficinas de Empilhadeiras</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:        #0d1512;
+    --bg-2:      #0f1613;
+    --card:      #131d18;
+    --card-2:    #182420;
+    --ink:       #ffffff;
+    --ink-2:     #a8bcb1;
+    --ink-3:     #6e8177;
+    --grid:      rgba(255,255,255,0.07);
+    --hairline:  rgba(255,255,255,0.08);
+    --emerald:   #34d399;
+    --mint:      #9ff0cf;
+    --green-bar: #1e6b50;
+    --green-deep:#14503c;
+    --ok:        #34d399;
+    --warn:      #f2b73f;
+    --crit:      #f0605d;
+    --wash:      rgba(255,255,255,0.05);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 26px clamp(14px, 3.5vw, 44px) 60px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* ============ cabeçalho ============ */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: linear-gradient(135deg, #34d399, #166e52);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 16px; color: #07110d; letter-spacing: .02em;
+    flex-shrink: 0;
+  }
+  h1 { font-size: 20px; font-weight: 750; letter-spacing: -0.01em; }
+  .meta { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
+  .meta b { color: var(--ink-2); font-weight: 600; }
+  .mock-chip {
+    display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--warn); border: 1px solid rgba(242,183,63,.35); border-radius: 99px;
+    padding: 2px 9px; margin-left: 8px; vertical-align: 2px;
+  }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pills { display: flex; background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; padding: 3px; }
+  .pills button {
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+    background: transparent; border: 0; border-radius: 8px; padding: 6px 14px; cursor: pointer;
+  }
+  .pills button.active { background: var(--emerald); color: #07110d; }
+  .pills button:not(.active):hover { background: var(--wash); }
+  select {
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink);
+    background: var(--card); border: 1px solid var(--hairline); border-radius: 10px;
+    padding: 8px 12px; cursor: pointer;
+  }
+
+  /* ============ seções ============ */
+  .section-h {
+    display: flex; align-items: center; gap: 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ink-3); margin: 30px 0 14px;
+  }
+  .section-h::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
+
+  /* ============ KPI cards mandatórios ============ */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--card); border-radius: 14px; padding: 16px 18px 14px;
+    cursor: pointer; transition: background .15s ease; border: 1px solid transparent;
+  }
+  .kpi:hover { background: var(--card-2); }
+  .kpi.open { border-color: rgba(52,211,153,.35); background: var(--card-2); }
+  .kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .kpi-top .chip { flex-shrink: 0; }
+  .kpi-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); line-height: 1.35; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; white-space: nowrap; border-radius: 99px; padding: 3px 8px; }
+  .chip.ok   { color: var(--ok);   background: rgba(52,211,153,.12); }
+  .chip.warn { color: var(--warn); background: rgba(242,183,63,.12); }
+  .chip.crit { color: var(--crit); background: rgba(240,96,93,.14); }
+  .kpi-value { font-size: 34px; font-weight: 800; line-height: 1.05; margin: 12px 0 2px; letter-spacing: -0.01em; }
+  .kpi-value.ok   { color: var(--emerald); }
+  .kpi-value.warn { color: var(--warn); }
+  .kpi-value.crit { color: var(--crit); }
+  .kpi-value small { font-size: 16px; font-weight: 700; color: inherit; }
+  .kpi-meta { font-size: 11.5px; color: var(--ink-3); }
+  .kpi-delta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-3); margin-top: 10px; min-height: 16px; flex-wrap: wrap; }
+  .arrow { font-weight: 800; font-size: 11px; }
+  .arrow.good { color: var(--emerald); }
+  .arrow.bad  { color: var(--crit); }
+  .kpi-note { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+  .kpi-note .crit-t { color: var(--crit); font-weight: 700; }
+  .kpi-hint { font-size: 10px; color: var(--ink-3); margin-top: 8px; opacity: .7; }
+
+  /* ============ drill-down ============ */
+  .drill { display: none; background: var(--card); border: 1px solid rgba(52,211,153,.25); border-radius: 14px; padding: 18px 20px; margin-top: 12px; }
+  .drill.show { display: block; }
+  .drill h3 { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .drill .sub { font-size: 11.5px; color: var(--ink-3); margin: 2px 0 14px; }
+  .drill-close { float: right; font: inherit; font-size: 11px; color: var(--ink-3); background: none; border: 1px solid var(--hairline); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .drill-close:hover { background: var(--wash); color: var(--ink-2); }
+
+  /* barras horizontais */
+  .hbar-row { display: grid; grid-template-columns: 170px 1fr 64px; gap: 10px; align-items: center; padding: 4px 0; border-radius: 6px; }
+  .hbar-row:hover { background: var(--wash); }
+  .hbar-name { font-size: 12px; color: var(--ink-2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar-track { position: relative; height: 18px; background: rgba(255,255,255,0.04); border-radius: 0 4px 4px 0; }
+  .hbar-fill { height: 18px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hbar-meta-line { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink-3); opacity: .6; }
+  .hbar-val { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ============ grade de gráficos ============ */
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: var(--card); border-radius: 14px; padding: 16px 18px; }
+  .chart-card h3 { font-size: 13px; font-weight: 700; }
+  .chart-card .sub { font-size: 11.5px; color: var(--ink-3); margin: 2px 0 10px; }
+  .chart-card svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-2); }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sw.line { width: 14px; height: 3px; border-radius: 2px; }
+  .full { grid-column: 1 / -1; }
+
+  /* ============ secundários ============ */
+  .sec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile { background: var(--card); border-radius: 12px; padding: 14px 16px; }
+  .tile .t-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+  .tile .t-value { font-size: 24px; font-weight: 800; color: var(--emerald); margin-top: 8px; }
+  .tile .t-delta { font-size: 11px; color: var(--ink-3); margin-top: 5px; }
+
+  /* pessoas */
+  .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .person { background: var(--card); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+  .p-av { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #07110d; flex-shrink: 0; }
+  .p-name { font-size: 13px; font-weight: 700; }
+  .p-role { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+
+  /* acidentes lista */
+  .acc-item { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--grid); font-size: 12.5px; }
+  .acc-item:last-child { border-bottom: 0; }
+  .acc-date { color: var(--crit); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .acc-desc { color: var(--ink-2); }
+  .acc-unit { color: var(--ink-3); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+  .acc-none { font-size: 13px; color: var(--emerald); font-weight: 600; padding: 6px 0; }
+
+  /* tooltip */
+  #tip {
+    position: fixed; z-index: 20; pointer-events: none; display: none;
+    background: #1c2a24; border: 1px solid var(--hairline); border-radius: 9px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    padding: 8px 12px; font-size: 12px; max-width: 280px;
+  }
+  #tip .tt-t { font-weight: 750; margin-bottom: 4px; color: var(--ink); }
+  #tip .tt-r { display: flex; align-items: center; gap: 7px; color: var(--ink-2); padding: 1px 0; }
+  #tip .tt-k { width: 11px; height: 3px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+  #tip .tt-v { font-weight: 750; color: var(--ink); margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 34px; font-size: 11.5px; color: var(--ink-3); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="avatar">OF</div>
+      <div>
+        <h1>Painel de Indicadores — Oficinas de Empilhadeiras <span class="mock-chip">dados mockados</span></h1>
+        <div class="meta">Fontes: <b>Tractian</b> · <b>CAT</b> · <b>BI Inventário</b> · <b>NPS</b> · <b>Jotform</b> &nbsp;—&nbsp; atualizado em 20 jul 2026</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="pills" id="granPills">
+        <button data-g="1" class="active" type="button">Mês</button>
+        <button data-g="3" type="button">Trimestre</button>
+        <button data-g="12" type="button">Ano</button>
+      </div>
+      <select id="selMes" aria-label="Período"></select>
+      <select id="selUnidade" aria-label="Unidade"></select>
+    </div>
+  </div>
+
+  <div class="section-h">KPIs mandatórios — período selecionado</div>
+  <div class="kpi-grid" id="kpiGrid"></div>
+  <div class="drill" id="drill"></div>
+
+  <div class="section-h">Evolução — KPIs mandatórios (12 meses)</div>
+  <div class="charts-grid" id="chartsGrid">
+    <div class="chart-card"><h3>Produtividade — planejado × executado</h3><div class="sub">% de aderência mensal · linha = média móvel 3m</div><div id="cProd"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--green-bar)"></i>Aderência (%)</span><span><i class="sw line" style="background:var(--mint)"></i>Média móvel 3m</span></div></div>
+    <div class="chart-card"><h3>Disponibilidade D+1 — média da frota</h3><div class="sub">média entre modelos · meta mínima 30% por modelo</div><div id="cDisp"></div>
+      <div class="legend"><span><i class="sw line" style="background:var(--emerald)"></i>Disponibilidade média (%)</span><span><i class="sw line" style="background:var(--ink-3)"></i>Meta 30%</span></div></div>
+    <div class="chart-card"><h3>Satisfação interna (NPS)</h3><div class="sub">evolução mensal · meta mínima 70</div><div id="cNps"></div>
+      <div class="legend"><span><i class="sw line" style="background:var(--emerald)"></i>NPS</span><span><i class="sw line" style="background:var(--ink-3)"></i>Meta 70</span></div></div>
+    <div class="chart-card"><h3>Taxa de retrabalho</h3><div class="sub">% mensal · meta máxima 10% · cor = status do mês</div><div id="cRetrab"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--ok)"></i>≤ 10%</span><span><i class="sw" style="background:var(--warn)"></i>10–15%</span><span><i class="sw" style="background:var(--crit)"></i>&gt; 15%</span></div></div>
+    <div class="chart-card full"><h3>Acidentes de trabalho</h3><div class="sub">ocorrências por mês · meta zero — qualquer ocorrência é crítica</div><div id="cAcid"></div></div>
+  </div>
+
+  <div class="section-h">KPIs secundários — entregas e composição</div>
+  <div class="sec-grid" id="secTiles"></div>
+  <div class="charts-grid">
+    <div class="chart-card"><h3>Demandas entregues por frente</h3><div class="sub">evolução mensal, composição por frente</div><div id="cStack"></div><div class="legend" id="legStack"></div></div>
+    <div class="chart-card"><h3>Composição das demandas — período</h3><div class="sub">participação de cada frente no período selecionado</div><div id="cDonut"></div><div class="legend" id="legDonut"></div></div>
+  </div>
+
+  <div class="section-h">Responsáveis por frente</div>
+  <div class="people" id="people"></div>
+
+  <footer>
+    Painel protótipo com <b>dados fictícios</b> gerados para validar o layout — nenhuma fonte real foi consultada.
+    Estrutura preparada para receber dados de Tractian (produtividade/retrabalho), CAT (acidentes), BI (inventário D+1), NPS e Jotforms.
+    Indicadores sem fonte conectada exibirão “dado não disponível”.
+  </footer>
+</div>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+/* ==================== dados mockados (determinísticos) ==================== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = mulberry32(42);
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+
+const MESES = ["ago/25","set/25","out/25","nov/25","dez/25","jan/26","fev/26","mar/26","abr/26","mai/26","jun/26","jul/26"];
+const UNIDADES = ["Oficina Matriz","Oficina Norte","Oficina Sul"];
+const ATIVIDADES = ["Mecânica","Elétrica","Pintura","Apoio operacional","Planejamento"];
+const MODELOS = ["Elétrica 1.6t","Elétrica 2.5t","GLP 2.5t","Retrátil 1.4t","Paleteira elétrica"];
+const FRENTES = ATIVIDADES;
+const CORES_FRENTES = ["#a7f3d0","#5fe0b0","#34d399","#1fa06f","#166e52"];
+const TECNICOS = {
+  "Oficina Matriz": ["J. Ferreira","M. Santos","R. Oliveira","P. Almeida"],
+  "Oficina Norte":  ["A. Costa","L. Pereira","T. Nunes"],
+  "Oficina Sul":    ["C. Ribeiro","F. Martins","G. Barbosa"]
+};
+const OCORRENCIAS = [
+  { mes: 3, data: "08/11/25", unidade: "Oficina Norte",  desc: "Corte na mão durante troca de lâmina — afastamento 2 dias", },
+  { mes: 7, data: "15/03/26", unidade: "Oficina Matriz", desc: "Entorse de tornozelo em desnível no pátio — sem afastamento", }
+];
+const ULTIMO_ACIDENTE = { "Oficina Matriz": "2026-03-15", "Oficina Norte": "2025-11-08", "Oficina Sul": null };
+const HOJE = new Date(2026, 6, 20);
+
+/* DB[unidade][mes] = { plan[ativ], exec[ativ], disp[modelo], nps, retrab, acid, demandas[frente], equip } */
+const DB = {};
+UNIDADES.forEach((u, ui) => {
+  DB[u] = MESES.map((_, m) => {
+    const escala = [1, 0.7, 0.6][ui];
+    const plan = ATIVIDADES.map((_, a) => Math.round((160 - a * 22) * escala * (0.9 + rnd() * 0.2)));
+    const aderBase = 0.76 + 0.13 * (m / 11) + (ui === 1 ? -0.04 : 0);
+    const exec = plan.map((p, a) => Math.round(p * clamp(aderBase + (rnd() - 0.5) * 0.12 + (a === 2 ? -0.05 : 0), 0.55, 1.04)));
+    const dispBase = [0.46, 0.40, 0.36, 0.27, 0.52];
+    const disp = dispBase.map(d => clamp(d + (rnd() - 0.5) * 0.10 + 0.03 * (m / 11) + (ui === 2 ? -0.03 : 0), 0.10, 0.75));
+    const nps = clamp(66 + m * 1.1 + (rnd() - 0.5) * 7 + (ui === 0 ? 3 : 0), 45, 96);
+    const retrab = clamp(15.5 - m * 0.55 + (rnd() - 0.5) * 3 + (ui === 1 ? 1.5 : 0), 4, 22);
+    const acid = OCORRENCIAS.filter(o => o.mes === m && o.unidade === u).length;
+    const demBase = [21, 13, 6, 9, 4];
+    const demandas = demBase.map(d => Math.max(0, Math.round(d * escala * (0.85 + rnd() * 0.4) * (1 + 0.25 * m / 11))));
+    const equip = Math.round(demandas.reduce((a, b) => a + b, 0) * (1.15 + rnd() * 0.35));
+    return { plan, exec, disp, nps, retrab, acid, demandas, equip };
+  });
+});
+
+/* ==================== estado & agregação ==================== */
+let gran = 1, mesSel = 11, uniSel = "todas", drillOpen = null;
+
+function unidadesAtivas() { return uniSel === "todas" ? UNIDADES : [uniSel]; }
+function janela(fim, tam) { const ini = Math.max(0, fim - tam + 1); return MESES.map((_, i) => i).slice(ini, fim + 1); }
+
+function agrega(meses, unidades) {
+  let planT = 0, execT = 0, npsS = 0, npsN = 0, retS = 0, retN = 0, acid = 0, demandas = FRENTES.map(() => 0), equip = 0;
+  const dispS = MODELOS.map(() => 0); let dispN = 0;
+  const planAtiv = ATIVIDADES.map(() => 0), execAtiv = ATIVIDADES.map(() => 0);
+  unidades.forEach(u => meses.forEach(m => {
+    const d = DB[u][m];
+    d.plan.forEach((p, a) => { planT += p; planAtiv[a] += p; });
+    d.exec.forEach((e, a) => { execT += e; execAtiv[a] += e; });
+    d.disp.forEach((v, i) => dispS[i] += v); dispN++;
+    npsS += d.nps; npsN++;
+    retS += d.retrab; retN++;
+    acid += d.acid;
+    d.demandas.forEach((v, i) => demandas[i] += v);
+    equip += d.equip;
+  }));
+  const dispModelos = dispS.map(s => 100 * s / (dispN || 1));
+  const demT = demandas.reduce((a, b) => a + b, 0);
+  return {
+    prod: planT ? 100 * execT / planT : null,
+    prodAtiv: ATIVIDADES.map((_, a) => planAtiv[a] ? 100 * execAtiv[a] / planAtiv[a] : null),
+    dispModelos, dispMedia: dispModelos.reduce((a, b) => a + b, 0) / dispModelos.length,
+    nps: npsN ? npsS / npsN : null,
+    retrab: retN ? retS / retN : null,
+    acid, demandas, demT, equip,
+    equipPorDem: demT ? equip / demT : null
+  };
+}
+
+function serieMensal(unidades, fn) { return MESES.map((_, m) => fn(agrega([m], unidades))); }
+
+function diasSemAcidente(unidades) {
+  const datas = unidades.map(u => ULTIMO_ACIDENTE[u]).filter(Boolean);
+  if (!datas.length) return 365;
+  const max = datas.map(d => { const [a, m, dd] = d.split("-").map(Number); return new Date(a, m - 1, dd); })
+                   .sort((a, b) => b - a)[0];
+  return Math.floor((HOJE - max) / 864e5);
+}
+
+/* status: retorna "ok" | "warn" | "crit" */
+const stProd   = v => v >= 90 ? "ok" : v >= 75 ? "warn" : "crit";
+const stDisp   = v => v > 40 ? "ok" : v >= 30 ? "warn" : "crit";
+const stNps    = v => v > 80 ? "ok" : v >= 70 ? "warn" : "crit";
+const stRetrab = v => v <= 10 ? "ok" : v <= 15 ? "warn" : "crit";
+const stAcid   = v => v === 0 ? "ok" : "crit";
+const ST_LABEL = { ok: "Dentro da meta", warn: "Atenção", crit: "Crítico" };
+const ST_ICON  = { ok: "●", warn: "▲", crit: "✖" };
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const stColor = s => cssv(s === "ok" ? "--ok" : s === "warn" ? "--warn" : "--crit");
+
+const fmt1 = v => v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt0 = v => v == null ? "—" : Math.round(v).toLocaleString("pt-BR");
+
+/* ==================== tooltip ==================== */
+const tip = document.getElementById("tip");
+function showTip(ev, title, rows) {
+  tip.textContent = "";
+  const t = document.createElement("div"); t.className = "tt-t"; t.textContent = title; tip.appendChild(t);
+  rows.forEach(([color, label, val]) => {
+    const r = document.createElement("div"); r.className = "tt-r";
+    const k = document.createElement("i"); k.className = "tt-k"; k.style.background = color;
+    const l = document.createElement("span"); l.textContent = label;
+    const v = document.createElement("span"); v.className = "tt-v"; v.textContent = val;
+    r.append(k, l, v); tip.appendChild(r);
+  });
+  tip.style.display = "block"; moveTip(ev);
+}
+function moveTip(ev) {
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+/* ==================== helpers SVG ==================== */
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+/* gráfico mensal genérico: barras e/ou linhas + faixa de meta */
+function chartMensal(el, cfg) {
+  el.textContent = "";
+  const W = 580, H = 200, L = 38, R = 10, T = 12, B = 26;
+  const iw = W - L - R, ih = H - T - B;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+  const { yMin, yMax } = cfg;
+  const y = v => T + ih - (v - yMin) / (yMax - yMin) * ih;
+  const slot = iw / 12, bw = Math.min(22, slot * 0.55);
+
+  for (let i = 0; i <= 4; i++) {
+    const vy = T + ih * i / 4, val = yMax - (yMax - yMin) * i / 4;
+    svg.appendChild(svgEl("line", { x1: L, x2: W - R, y1: vy, y2: vy, stroke: "rgba(255,255,255,0.07)", "stroke-width": 1 }));
+    const t = svgEl("text", { x: L - 6, y: vy + 3.5, "text-anchor": "end", "font-size": 9.5, fill: cssv("--ink-3") });
+    t.textContent = fmt0(val); svg.appendChild(t);
+  }
+  if (cfg.meta != null) {
+    svg.appendChild(svgEl("line", { x1: L, x2: W - R, y1: y(cfg.meta), y2: y(cfg.meta), stroke: cssv("--ink-3"), "stroke-width": 1.5, "stroke-dasharray": "5 4", opacity: .75 }));
+  }
+  MESES.forEach((m, i) => {
+    if (i % 2 === 0 || i === 11) {
+      const t = svgEl("text", { x: L + slot * i + slot / 2, y: H - 8, "text-anchor": "middle", "font-size": 9.5, fill: cssv("--ink-3") });
+      t.textContent = m; svg.appendChild(t);
+    }
+  });
+
+  const inWin = i => cfg.janela.includes(i);
+  (cfg.bars || []).forEach(serie => {
+    MESES.forEach((_, i) => {
+      const v = serie.values[i]; if (v == null) return;
+      const h = Math.max(2, T + ih - y(v));
+      const cor = typeof serie.color === "function" ? serie.color(v, i) : serie.color;
+      const rect = svgEl("rect", {
+        x: L + slot * i + (slot - bw) / 2, y: y(v), width: bw, height: h,
+        fill: cor, rx: 3, opacity: inWin(i) ? 1 : 0.38
+      });
+      svg.appendChild(rect);
+    });
+  });
+  (cfg.lines || []).forEach(serie => {
+    const pts = serie.values.map((v, i) => v == null ? null : [L + slot * i + slot / 2, y(v)]);
+    const d = pts.map((p, i) => p ? (i === 0 || !pts[i - 1] ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1) : "").join(" ");
+    svg.appendChild(svgEl("path", { d, fill: "none", stroke: serie.color, "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    if (serie.dots) pts.forEach((p, i) => { if (p) svg.appendChild(svgEl("circle", { cx: p[0], cy: p[1], r: 3.5, fill: serie.color, stroke: cssv("--card"), "stroke-width": 2, opacity: inWin(i) ? 1 : 0.45 })); });
+  });
+
+  /* crosshair + hit por mês */
+  const cross = svgEl("line", { y1: T, y2: T + ih, stroke: "rgba(255,255,255,0.25)", "stroke-width": 1, visibility: "hidden" });
+  svg.appendChild(cross);
+  MESES.forEach((m, i) => {
+    const hit = svgEl("rect", { x: L + slot * i, y: T, width: slot, height: ih, fill: "transparent" });
+    hit.addEventListener("pointermove", ev => {
+      cross.setAttribute("x1", L + slot * i + slot / 2); cross.setAttribute("x2", L + slot * i + slot / 2);
+      cross.setAttribute("visibility", "visible");
+      showTip(ev, m, cfg.tooltip(i));
+    });
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    svg.appendChild(hit);
+  });
+  el.appendChild(svg);
+}
+
+/* barras horizontais com meta */
+function hBars(el, itens, opts) {
+  el.textContent = "";
+  const max = opts.max || Math.max(...itens.map(i => i.value || 0)) * 1.15;
+  itens.forEach(it => {
+    const row = document.createElement("div"); row.className = "hbar-row"; row.tabIndex = 0;
+    const nm = document.createElement("div"); nm.className = "hbar-name"; nm.textContent = it.label; nm.title = it.label;
+    const track = document.createElement("div"); track.className = "hbar-track";
+    if (it.value != null) {
+      const fill = document.createElement("div"); fill.className = "hbar-fill";
+      fill.style.width = clamp(100 * it.value / max, 1, 100) + "%";
+      fill.style.background = it.color;
+      track.appendChild(fill);
+    }
+    if (opts.meta != null) {
+      const ml = document.createElement("div"); ml.className = "hbar-meta-line";
+      ml.style.left = clamp(100 * opts.meta / max, 0, 100) + "%";
+      track.appendChild(ml);
+    }
+    const val = document.createElement("div"); val.className = "hbar-val";
+    val.textContent = it.value == null ? "dado não disponível" : (opts.fmt || fmt1)(it.value) + (opts.suf || "");
+    val.style.color = it.value == null ? cssv("--ink-3") : (it.textColor || cssv("--ink"));
+    row.append(nm, track, val);
+    if (it.tooltip) {
+      row.addEventListener("pointermove", ev => showTip(ev, it.label, it.tooltip));
+      row.addEventListener("pointerleave", hideTip);
+    }
+    el.appendChild(row);
+  });
+}
+
+/* barras empilhadas mensais */
+function stackChart(el, seriesPorFrente, jan) {
+  el.textContent = "";
+  const W = 580, H = 210, L = 38, R = 10, T = 12, B = 26;
+  const iw = W - L - R, ih = H - T - B;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+  const totais = MESES.map((_, m) => seriesPorFrente.reduce((s, f) => s + f.values[m], 0));
+  const yMax = Math.max(...totais) * 1.12;
+  const y = v => T + ih - v / yMax * ih;
+  const slot = iw / 12, bw = Math.min(24, slot * 0.6);
+
+  for (let i = 0; i <= 4; i++) {
+    const vy = T + ih * i / 4;
+    svg.appendChild(svgEl("line", { x1: L, x2: W - R, y1: vy, y2: vy, stroke: "rgba(255,255,255,0.07)", "stroke-width": 1 }));
+    const t = svgEl("text", { x: L - 6, y: vy + 3.5, "text-anchor": "end", "font-size": 9.5, fill: cssv("--ink-3") });
+    t.textContent = fmt0(yMax - yMax * i / 4); svg.appendChild(t);
+  }
+  MESES.forEach((m, i) => {
+    if (i % 2 === 0 || i === 11) {
+      const t = svgEl("text", { x: L + slot * i + slot / 2, y: H - 8, "text-anchor": "middle", "font-size": 9.5, fill: cssv("--ink-3") });
+      t.textContent = m; svg.appendChild(t);
+    }
+    let acc = 0;
+    const x = L + slot * i + (slot - bw) / 2;
+    seriesPorFrente.forEach((f, fi) => {
+      const v = f.values[i]; if (!v) return;
+      const y1 = y(acc + v), h = Math.max(1, y(acc) - y(acc + v) - 2); /* gap 2px */
+      svg.appendChild(svgEl("rect", { x, y: y1, width: bw, height: h, fill: f.color, rx: fi === seriesPorFrente.length - 1 ? 3 : 1.5, opacity: jan.includes(i) ? 1 : 0.38 }));
+      acc += v;
+    });
+    const hit = svgEl("rect", { x: L + slot * i, y: T, width: slot, height: ih, fill: "transparent" });
+    hit.addEventListener("pointermove", ev => showTip(ev, m,
+      seriesPorFrente.map(f => [f.color, f.name, fmt0(f.values[i])]).concat([[cssv("--ink-3"), "Total", fmt0(totais[i])]])));
+    hit.addEventListener("pointerleave", hideTip);
+    svg.appendChild(hit);
+  });
+  el.appendChild(svg);
+}
+
+/* donut */
+function donut(el, itens) {
+  el.textContent = "";
+  const W = 260, H = 200, cx = W / 2, cy = H / 2, r = 74, rIn = 46;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, style: "max-width:280px;margin:0 auto" });
+  const total = itens.reduce((s, i) => s + i.value, 0);
+  let ang = -Math.PI / 2;
+  itens.forEach(it => {
+    const frac = it.value / total, a2 = ang + frac * Math.PI * 2;
+    const large = frac > 0.5 ? 1 : 0;
+    const p = (a, rr) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+    const [x1, y1] = p(ang, r), [x2, y2] = p(a2, r), [x3, y3] = p(a2, rIn), [x4, y4] = p(ang, rIn);
+    const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)} A${rIn} ${rIn} 0 ${large} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+    const path = svgEl("path", { d, fill: it.color });
+    path.addEventListener("pointermove", ev => showTip(ev, it.label, [[it.color, "Demandas", fmt0(it.value) + " (" + Math.round(100 * frac) + "%)"]]));
+    path.addEventListener("pointerleave", hideTip);
+    svg.appendChild(path);
+    ang = a2;
+  });
+  const t1 = svgEl("text", { x: cx, y: cy - 2, "text-anchor": "middle", "font-size": 22, "font-weight": 800, fill: cssv("--emerald") });
+  t1.textContent = fmt0(total);
+  const t2 = svgEl("text", { x: cx, y: cy + 15, "text-anchor": "middle", "font-size": 9.5, fill: cssv("--ink-3") });
+  t2.textContent = "demandas";
+  svg.append(t1, t2);
+  el.appendChild(svg);
+}
+
+/* ==================== KPI cards ==================== */
+function deltaRow(cont, atual, anterior, invertido, suf, labelPeriodo) {
+  cont.textContent = "";
+  if (anterior == null || atual == null) {
+    const s = document.createElement("span"); s.textContent = "sem período anterior para comparação";
+    cont.appendChild(s); return;
+  }
+  const diff = atual - anterior;
+  const up = diff >= 0;
+  const bom = invertido ? !up : up;
+  const ar = document.createElement("span"); ar.className = "arrow " + (bom ? "good" : "bad");
+  ar.textContent = up ? "▲" : "▼";
+  const tx = document.createElement("span");
+  tx.textContent = (diff >= 0 ? "+" : "") + fmt1(diff) + suf + " vs período anterior (" + labelPeriodo + ")";
+  cont.append(ar, tx);
+}
+
+function renderKpis() {
+  const meses = janela(mesSel, gran);
+  const uns = unidadesAtivas();
+  const A = agrega(meses, uns);
+  const prevFim = meses[0] - 1;
+  const P = prevFim >= 0 ? agrega(janela(prevFim, Math.min(gran, prevFim + 1)), uns) : null;
+  const labelPrev = prevFim >= 0 ? (gran === 1 ? MESES[prevFim] : MESES[Math.max(0, prevFim - gran + 1)] + "–" + MESES[prevFim]) : "";
+  const dias = diasSemAcidente(uns);
+  const piorModelo = A.dispModelos.reduce((mi, v, i) => v < A.dispModelos[mi] ? i : mi, 0);
+
+  const defs = [
+    { id: "prod", label: "Produtividade — plan. × exec.", value: fmt1(A.prod), suf: "%", st: stProd(A.prod),
+      meta: "Meta: ≥ 90% de aderência", atual: A.prod, prev: P && P.prod, inv: false, dsuf: " p.p.",
+      note: "média por roteiro: " + fmt1(A.prod == null ? null : A.prod - 1.2) + "%" },
+    { id: "disp", label: "Disponibilidade D+1 — inventário", value: fmt1(A.dispMedia), suf: "%", st: stDisp(A.dispMedia),
+      meta: "Meta mínima: 30% por modelo", atual: A.dispMedia, prev: P && P.dispMedia, inv: false, dsuf: " p.p.",
+      note: "pior modelo: " + MODELOS[piorModelo] + " — ", noteCrit: fmt1(A.dispModelos[piorModelo]) + "%", noteCritIs: stDisp(A.dispModelos[piorModelo]) === "crit" },
+    { id: "nps", label: "Satisfação interna — NPS", value: fmt0(A.nps), suf: "", st: stNps(A.nps),
+      meta: "Meta mínima: 70", atual: A.nps, prev: P && P.nps, inv: false, dsuf: " pts",
+      note: "fonte: pesquisa interna de NPS" },
+    { id: "retrab", label: "Taxa de retrabalho", value: fmt1(A.retrab), suf: "%", st: stRetrab(A.retrab),
+      meta: "Meta máxima: 10%", atual: A.retrab, prev: P && P.retrab, inv: true, dsuf: " p.p.",
+      note: "fonte: Tractian" },
+    { id: "acid", label: "Acidentes de trabalho", value: fmt0(dias), suf: " dias", st: stAcid(A.acid),
+      meta: "Meta: zero acidentes", atual: null, prev: null, inv: true, dsuf: "",
+      note: A.acid === 0 ? "nenhuma ocorrência no período" : "", noteCrit: A.acid > 0 ? A.acid + " ocorrência(s) no período" : "", noteCritIs: A.acid > 0,
+      valueLabel: "sem acidente" }
+  ];
+
+  const grid = document.getElementById("kpiGrid"); grid.textContent = "";
+  defs.forEach(d => {
+    const card = document.createElement("div"); card.className = "kpi" + (drillOpen === d.id ? " open" : "");
+    card.tabIndex = 0; card.setAttribute("role", "button");
+    const top = document.createElement("div"); top.className = "kpi-top";
+    const lb = document.createElement("div"); lb.className = "kpi-label"; lb.textContent = d.label;
+    const chip = document.createElement("span"); chip.className = "chip " + d.st;
+    const ci = document.createElement("span"); ci.textContent = ST_ICON[d.st];
+    const cl = document.createElement("span"); cl.textContent = ST_LABEL[d.st];
+    chip.append(ci, cl); top.append(lb, chip);
+
+    const val = document.createElement("div"); val.className = "kpi-value " + d.st;
+    val.textContent = d.value;
+    if (d.suf) { const sm = document.createElement("small"); sm.textContent = d.suf; val.appendChild(sm); }
+    if (d.valueLabel) { const sm2 = document.createElement("small"); sm2.textContent = " " + d.valueLabel; val.appendChild(sm2); }
+
+    const meta = document.createElement("div"); meta.className = "kpi-meta"; meta.textContent = d.meta;
+    const delta = document.createElement("div"); delta.className = "kpi-delta";
+    if (d.id === "acid") {
+      const s = document.createElement("span");
+      s.textContent = A.acid === 0 ? "meta mantida no período" : "meta violada — tratar como crítico";
+      if (A.acid > 0) { s.style.color = cssv("--crit"); s.style.fontWeight = "700"; }
+      delta.appendChild(s);
+    } else {
+      deltaRow(delta, d.atual, d.prev, d.inv, d.dsuf, labelPrev);
+    }
+    const note = document.createElement("div"); note.className = "kpi-note";
+    if (d.note) note.appendChild(document.createTextNode(d.note));
+    if (d.noteCrit) {
+      const c = document.createElement("span");
+      c.textContent = d.noteCrit;
+      if (d.noteCritIs) c.className = "crit-t";
+      note.appendChild(c);
+    }
+    const hint = document.createElement("div"); hint.className = "kpi-hint"; hint.textContent = "clique para detalhar ▾";
+
+    card.append(top, val, meta, delta, note, hint);
+    card.addEventListener("click", () => toggleDrill(d.id));
+    card.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleDrill(d.id); } });
+    grid.appendChild(card);
+  });
+}
+
+/* ==================== drill-down ==================== */
+function toggleDrill(id) {
+  drillOpen = drillOpen === id ? null : id;
+  renderKpis(); renderDrill();
+}
+function renderDrill() {
+  const box = document.getElementById("drill");
+  box.textContent = ""; box.className = "drill" + (drillOpen ? " show" : "");
+  if (!drillOpen) return;
+  const meses = janela(mesSel, gran), uns = unidadesAtivas();
+  const A = agrega(meses, uns);
+  const periodo = gran === 1 ? MESES[mesSel] : MESES[meses[0]] + " – " + MESES[mesSel];
+  const escopo = uniSel === "todas" ? "todas as unidades" : uniSel;
+
+  const close = document.createElement("button"); close.className = "drill-close"; close.type = "button";
+  close.textContent = "fechar ✕"; close.addEventListener("click", () => toggleDrill(drillOpen));
+  box.appendChild(close);
+  const h = document.createElement("h3");
+  const sub = document.createElement("div"); sub.className = "sub";
+  sub.textContent = periodo + " · " + escopo;
+  const body = document.createElement("div");
+  box.append(h, sub, body);
+
+  if (drillOpen === "prod") {
+    h.textContent = "Produtividade — aderência por atividade";
+    hBars(body, ATIVIDADES.map((a, i) => {
+      const v = A.prodAtiv[i], s = v == null ? null : stProd(v);
+      return { label: a, value: v, color: s ? stColor(s) : null,
+        tooltip: [[s ? stColor(s) : cssv("--ink-3"), "Aderência", v == null ? "—" : fmt1(v) + "%"]] };
+    }), { max: 110, meta: 90, suf: "%" });
+  } else if (drillOpen === "disp") {
+    h.textContent = "Disponibilidade D+1 — por modelo de equipamento";
+    hBars(body, MODELOS.map((mo, i) => {
+      const v = A.dispModelos[i], s = stDisp(v);
+      return { label: mo, value: v, color: stColor(s),
+        tooltip: [[stColor(s), "Disponibilidade", fmt1(v) + "%"], [cssv("--ink-3"), "Meta mínima", "30%"]] };
+    }), { max: 70, meta: 30, suf: "%" });
+  } else if (drillOpen === "nps") {
+    h.textContent = "NPS — por unidade";
+    hBars(body, UNIDADES.filter(u => uns.includes(u)).map(u => {
+      const v = agrega(meses, [u]).nps, s = stNps(v);
+      return { label: u, value: v, color: stColor(s),
+        tooltip: [[stColor(s), "NPS", fmt0(v)], [cssv("--ink-3"), "Meta mínima", "70"]] };
+    }), { max: 100, meta: 70, fmt: fmt0 });
+  } else if (drillOpen === "retrab") {
+    h.textContent = "Retrabalho — por técnico";
+    const rows = [];
+    uns.forEach(u => {
+      const base = agrega(meses, [u]).retrab;
+      TECNICOS[u].forEach((t, i) => {
+        const v = clamp(base + (i - 1.2) * 1.7 + (i % 2 ? 0.6 : -0.4), 2, 24);
+        rows.push({ nome: t + " · " + u.replace("Oficina ", ""), v });
+      });
+    });
+    rows.sort((a, b) => b.v - a.v);
+    hBars(body, rows.map(r => {
+      const s = stRetrab(r.v);
+      return { label: r.nome, value: r.v, color: stColor(s),
+        tooltip: [[stColor(s), "Retrabalho", fmt1(r.v) + "%"], [cssv("--ink-3"), "Meta máxima", "10%"]] };
+    }), { max: 26, meta: 10, suf: "%" });
+  } else if (drillOpen === "acid") {
+    h.textContent = "Acidentes — ocorrências no período (CAT)";
+    const occ = OCORRENCIAS.filter(o => meses.includes(o.mes) && uns.includes(o.unidade));
+    if (!occ.length) {
+      const d = document.createElement("div"); d.className = "acc-none";
+      d.textContent = "✓ Nenhuma ocorrência registrada no período — " + diasSemAcidente(uns) + " dias sem acidente.";
+      body.appendChild(d);
+    } else {
+      occ.forEach(o => {
+        const it = document.createElement("div"); it.className = "acc-item";
+        const dt = document.createElement("span"); dt.className = "acc-date"; dt.textContent = o.data;
+        const ds = document.createElement("span"); ds.className = "acc-desc"; ds.textContent = o.desc;
+        const un = document.createElement("span"); un.className = "acc-unit"; un.textContent = o.unidade;
+        it.append(dt, ds, un); body.appendChild(it);
+      });
+    }
+  }
+}
+
+/* ==================== gráficos de evolução ==================== */
+function renderCharts() {
+  const uns = unidadesAtivas();
+  const jan = janela(mesSel, gran);
+  const sProd = serieMensal(uns, a => a.prod);
+  const mm3 = sProd.map((_, i) => {
+    const w = sProd.slice(Math.max(0, i - 2), i + 1).filter(v => v != null);
+    return w.reduce((x, y) => x + y, 0) / w.length;
+  });
+  chartMensal(document.getElementById("cProd"), {
+    yMin: 60, yMax: 100, meta: 90, janela: jan,
+    bars: [{ values: sProd, color: cssv("--green-bar") }],
+    lines: [{ values: mm3, color: cssv("--mint"), dots: true }],
+    tooltip: i => [
+      [cssv("--green-bar"), "Aderência", fmt1(sProd[i]) + "%"],
+      [cssv("--mint"), "Média móvel 3m", fmt1(mm3[i]) + "%"],
+      [cssv("--ink-3"), "Meta", "90%"]
+    ]
+  });
+
+  const sDisp = serieMensal(uns, a => a.dispMedia);
+  chartMensal(document.getElementById("cDisp"), {
+    yMin: 0, yMax: 60, meta: 30, janela: jan,
+    lines: [{ values: sDisp, color: cssv("--emerald"), dots: true }],
+    tooltip: i => [[cssv("--emerald"), "Disponibilidade média", fmt1(sDisp[i]) + "%"], [cssv("--ink-3"), "Meta mínima", "30%"]]
+  });
+
+  const sNps = serieMensal(uns, a => a.nps);
+  chartMensal(document.getElementById("cNps"), {
+    yMin: 40, yMax: 100, meta: 70, janela: jan,
+    lines: [{ values: sNps, color: cssv("--emerald"), dots: true }],
+    tooltip: i => [[cssv("--emerald"), "NPS", fmt0(sNps[i])], [cssv("--ink-3"), "Meta mínima", "70"]]
+  });
+
+  const sRet = serieMensal(uns, a => a.retrab);
+  chartMensal(document.getElementById("cRetrab"), {
+    yMin: 0, yMax: 24, meta: 10, janela: jan,
+    bars: [{ values: sRet, color: v => stColor(stRetrab(v)) }],
+    tooltip: i => [[stColor(stRetrab(sRet[i])), "Retrabalho", fmt1(sRet[i]) + "%"], [cssv("--ink-3"), "Meta máxima", "10%"]]
+  });
+
+  const sAcid = serieMensal(uns, a => a.acid);
+  chartMensal(document.getElementById("cAcid"), {
+    yMin: 0, yMax: 4, meta: null, janela: jan,
+    bars: [{ values: sAcid, color: v => v > 0 ? cssv("--crit") : "rgba(52,211,153,0.28)" }],
+    tooltip: i => [[sAcid[i] > 0 ? cssv("--crit") : cssv("--ok"), "Ocorrências", fmt0(sAcid[i])]]
+  });
+}
+
+/* ==================== secundários ==================== */
+function renderSecundarios() {
+  const meses = janela(mesSel, gran), uns = unidadesAtivas();
+  const A = agrega(meses, uns);
+  const prevFim = meses[0] - 1;
+  const P = prevFim >= 0 ? agrega(janela(prevFim, Math.min(gran, prevFim + 1)), uns) : null;
+
+  const tiles = document.getElementById("secTiles"); tiles.textContent = "";
+  [
+    { label: "Demandas entregues", v: fmt0(A.demT), atual: A.demT, prev: P && P.demT, suf: "" },
+    { label: "Equipamentos entregues", v: fmt0(A.equip), atual: A.equip, prev: P && P.equip, suf: "" },
+    { label: "Equipamentos por demanda", v: A.equipPorDem == null ? "—" : A.equipPorDem.toLocaleString("pt-BR", { maximumFractionDigits: 2 }), atual: A.equipPorDem, prev: P && P.equipPorDem, suf: "" }
+  ].forEach(t => {
+    const el = document.createElement("div"); el.className = "tile";
+    const l = document.createElement("div"); l.className = "t-label"; l.textContent = t.label;
+    const v = document.createElement("div"); v.className = "t-value"; v.textContent = t.v;
+    const d = document.createElement("div"); d.className = "t-delta";
+    if (t.prev != null && t.atual != null) {
+      const diff = t.atual - t.prev, up = diff >= 0;
+      const ar = document.createElement("span"); ar.className = "arrow " + (up ? "good" : "bad"); ar.textContent = up ? "▲ " : "▼ ";
+      const tx = document.createElement("span");
+      tx.textContent = (diff >= 0 ? "+" : "") + (Math.abs(diff) < 10 ? fmt1(diff) : fmt0(diff)) + " vs período anterior";
+      d.append(ar, tx);
+    } else d.textContent = "sem período anterior";
+    el.append(l, v, d); tiles.appendChild(el);
+  });
+
+  const seriesFrentes = FRENTES.map((f, fi) => ({
+    name: f, color: CORES_FRENTES[fi],
+    values: MESES.map((_, m) => agrega([m], uns).demandas[fi])
+  }));
+  stackChart(document.getElementById("cStack"), seriesFrentes, meses);
+  const legS = document.getElementById("legStack"); legS.textContent = "";
+  seriesFrentes.forEach(s => {
+    const sp = document.createElement("span");
+    const sw = document.createElement("i"); sw.className = "sw"; sw.style.background = s.color;
+    sp.append(sw, document.createTextNode(s.name)); legS.appendChild(sp);
+  });
+
+  donut(document.getElementById("cDonut"), FRENTES.map((f, fi) => ({ label: f, value: Math.max(1, A.demandas[fi]), color: CORES_FRENTES[fi] })));
+  const legD = document.getElementById("legDonut"); legD.textContent = "";
+  FRENTES.forEach((f, fi) => {
+    const sp = document.createElement("span");
+    const sw = document.createElement("i"); sw.className = "sw"; sw.style.background = CORES_FRENTES[fi];
+    sp.append(sw, document.createTextNode(f + " (" + fmt0(A.demandas[fi]) + ")")); legD.appendChild(sp);
+  });
+}
+
+/* ==================== pessoas ==================== */
+function renderPeople() {
+  const cont = document.getElementById("people"); cont.textContent = "";
+  const cores = ["#34d399", "#5fe0b0", "#a7f3d0", "#1fa06f", "#8fd9ba"];
+  [
+    ["Rafael Mendes", "Mecânica"], ["Juliana Prado", "Elétrica"], ["Otávio Ramos", "Pintura"],
+    ["Camila Duarte", "Apoio operacional"], ["Bruno Teixeira", "Planejamento"]
+  ].forEach(([nome, area], i) => {
+    const p = document.createElement("div"); p.className = "person";
+    const av = document.createElement("div"); av.className = "p-av"; av.style.background = cores[i];
+    av.textContent = nome.split(" ").map(n => n[0]).slice(0, 2).join("");
+    const box = document.createElement("div");
+    const n = document.createElement("div"); n.className = "p-name"; n.textContent = nome;
+    const r = document.createElement("div"); r.className = "p-role"; r.textContent = area;
+    box.append(n, r); p.append(av, box); cont.appendChild(p);
+  });
+}
+
+/* ==================== filtros & init ==================== */
+const selMes = document.getElementById("selMes");
+MESES.forEach((m, i) => { const o = document.createElement("option"); o.value = i; o.textContent = m; selMes.appendChild(o); });
+selMes.value = "11";
+const selUni = document.getElementById("selUnidade");
+[["todas", "Todas as unidades"]].concat(UNIDADES.map(u => [u, u])).forEach(([v, l]) => {
+  const o = document.createElement("option"); o.value = v; o.textContent = l; selUni.appendChild(o);
+});
+document.getElementById("granPills").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  gran = Number(b.dataset.g);
+  document.querySelectorAll("#granPills button").forEach(x => x.classList.toggle("active", x === b));
+  renderAll();
+});
+selMes.addEventListener("change", () => { mesSel = Number(selMes.value); renderAll(); });
+selUni.addEventListener("change", () => { uniSel = selUni.value; renderAll(); });
+
+function renderAll() { renderKpis(); renderDrill(); renderCharts(); renderSecundarios(); }
+renderAll(); renderPeople();
+</script>
+</body>
+</html>
